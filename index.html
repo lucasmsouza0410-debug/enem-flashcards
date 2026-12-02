@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ENEM Flashcards — Revisão Inteligente</title>
+    <!-- KaTeX: renderização de fórmulas matemáticas -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -75,6 +78,14 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #6B1D2F;
         }
+        .card-formula {
+            display: inline-block;
+            max-width: 100%;
+            overflow-x: auto;
+            vertical-align: middle;
+            padding: 0.12em 0;
+        }
+        .card-formula .katex { font-size: 1.05em; }
     </style>
 </head>
 <body class="bg-cream text-slate-800 font-sans min-h-screen flex flex-col selection:bg-gold selection:text-wine-dark">
@@ -1884,6 +1895,35 @@
             }
         }
 
+        // Formata o texto dos flashcards sem interpretar HTML fornecido pelos dados.
+        function formatCardText(value) {
+            const escapeHTML = text => text.replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[ch]);
+            const formulas = [];
+            const protectedText = String(value ?? '').replace(/\$([^$\n]+)\$/g, (original, tex) => {
+                const index = formulas.length;
+                let rendered = escapeHTML(original);
+                if (window.katex) {
+                    try {
+                        rendered = window.katex.renderToString(tex, {
+                            throwOnError: true, displayMode: false, trust: false,
+                            strict: 'ignore'
+                        });
+                    } catch (error) {
+                        console.warn('Fórmula não renderizada:', tex, error);
+                    }
+                }
+                formulas.push('<span class="card-formula">' + rendered + '</span>');
+                return '\uE000' + index + '\uE001';
+            });
+            return escapeHTML(protectedText)
+                .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+                .replace(/\r?\n/g, '<br>')
+                .replace(/\uE000(\d+)\uE001/g, (_, index) => formulas[Number(index)]);
+        }
+
         function renderSingleCardView() {
             if (!currentCardsList || currentCardsList.length === 0) return;
 
@@ -1900,7 +1940,7 @@
 
             // Front Card Content
             document.getElementById('card-front-topic').innerText = card.topic;
-            document.getElementById('card-front-question').innerText = card.question;
+            document.getElementById('card-front-question').innerHTML = formatCardText(card.question);
 
             const frontBadge = document.getElementById('card-front-status-badge');
             if (status === 'dominei') {
@@ -1919,9 +1959,9 @@
 
             // Back Card Content
             document.getElementById('card-back-topic').innerText = card.topic;
-            document.getElementById('card-back-explanation').innerText = card.explanation;
-            document.getElementById('card-back-strategy').innerText = card.strategy;
-            document.getElementById('card-back-trap').innerText = card.trap;
+            document.getElementById('card-back-explanation').innerHTML = formatCardText(card.explanation);
+            document.getElementById('card-back-strategy').innerHTML = formatCardText(card.strategy);
+            document.getElementById('card-back-trap').innerHTML = formatCardText(card.trap);
         }
 
         function toggleCardFlip(event) {
@@ -2006,7 +2046,7 @@
                             <div class="my-auto py-4 space-y-3 text-center">
                                 <i class="fa-solid fa-lightbulb text-gold text-2xl"></i>
                                 <h4 class="text-base font-extrabold text-wine-dark leading-snug">
-                                    ${card.question}
+                                    ${formatCardText(card.question)}
                                 </h4>
                             </div>
 
@@ -2026,15 +2066,15 @@
                                 </div>
 
                                 <p class="text-xs font-semibold text-slate-700 leading-relaxed">
-                                    ${card.explanation}
+                                    ${formatCardText(card.explanation)}
                                 </p>
 
                                 <div class="p-2.5 bg-amber-50 rounded-lg text-[11px] text-amber-950 font-medium">
-                                    <strong><i class="fa-solid fa-bolt text-amber-600"></i> Estratégia ENEM:</strong> ${card.strategy}
+                                    <strong><i class="fa-solid fa-bolt text-amber-600"></i> Estratégia ENEM:</strong> ${formatCardText(card.strategy)}
                                 </div>
 
                                 <div class="p-2.5 bg-rose-50 rounded-lg text-[11px] text-rose-950 font-medium">
-                                    <strong><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> Pegadinha:</strong> ${card.trap}
+                                    <strong><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> Pegadinha:</strong> ${formatCardText(card.trap)}
                                 </div>
                             </div>
 
